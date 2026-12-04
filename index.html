@@ -1,0 +1,23 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Готово в этом месяце</title><style>:root{color-scheme:light dark;color:#30263d}body{margin:0;padding:8px;font:16px system-ui,sans-serif}main{box-sizing:border-box;min-height:225px;display:grid;place-content:center;gap:7px;text-align:center;padding:16px 8px;border:1px solid #e3d8ed;border-radius:24px;background:#f5eef9}h1{margin:0;font-size:14px;font-weight:600}output{display:block;font:600 clamp(112px,31vw,148px)/.94 Georgia,serif;font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.055em}p{margin:4px 0 0;font-size:13px;color:#635471}@media(prefers-color-scheme:dark){:root{color:#f1e6f8}main{background:#2a2331;border-color:#4a3d54}p{color:#d6c4e0}}</style><main><h1 id="label">Готово в этом месяце</h1><output id="count" aria-labelledby="label">—</output><p id="month"></p></main><script type="module">
+const count = document.querySelector('#count');
+const month = document.querySelector('#month');
+const options = {timeZone:'Europe/Moscow',year:'numeric'};
+const key = new Intl.DateTimeFormat('sv-SE',{...options,month:'2-digit'});
+const label = new Intl.DateTimeFormat('ru-RU',{...options,month:'long'});
+async function refresh() {
+  const now = new Date();
+  month.textContent = label.format(now);
+  try {
+    const response = await fetch('./count.json?minute=' + Math.floor(now.getTime()/60000),{cache:'no-store'});
+    if (!response.ok) throw Error('Missing data');
+    const data = await response.json();
+    if (data.month !== key.format(now) || !Number.isSafeInteger(data.count) || data.count < 0) throw Error('Invalid data');
+    count.value = String(data.count);
+  } catch {
+    count.value = '—';
+    month.textContent += ' · ожидает обновления';
+  }
+}
+await refresh();
+setInterval(refresh,60000);
+</script></html>
