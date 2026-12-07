@@ -8,16 +8,16 @@ async function refresh() {
   const now = new Date();
   month.textContent = label.format(now);
   try {
-    const response = await fetch('./count.json?minute=' + Math.floor(now.getTime()/60000),{cache:'no-store'});
+    const response = await fetch('https://bulavna-video-count.anbulgakush18.workers.dev/count.json',{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(8000)});
     if (!response.ok) throw Error('Missing data');
     const data = await response.json();
     if (data.month !== key.format(now) || !Number.isSafeInteger(data.count) || data.count < 0) throw Error('Invalid data');
     count.value = String(data.count);
   } catch {
-    count.value = '—';
     month.textContent += ' · ожидает обновления';
   }
 }
 await refresh();
-setInterval(refresh,60000);
+setInterval(() => { if (!document.hidden) refresh(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 </script></html>
