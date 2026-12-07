@@ -31,20 +31,13 @@ jobs:
           import { writeFile } from 'node:fs/promises';
           const token = process.env.NOTION_TOKEN;
           const source = process.env.NOTION_DATA_SOURCE_ID;
-          if (!token || !source) {
-            console.log('Publishing preview until Notion secrets are configured.');
-            process.exit(0);
-          }
-          const month = new Intl.DateTimeFormat('sv-SE', {
+          if (!token || !source) throw Error('Notion connection is not configured');
+          const monthKey = new Intl.DateTimeFormat('sv-SE', {
             timeZone:'Europe/Moscow', year:'numeric', month:'2-digit',
-          }).format(new Date());
-          const [year, monthIndex] = month.split('-').map(Number);
-          const next = new Date(Date.UTC(year, monthIndex, 1)).toISOString().slice(0, 10);
-          const filter = { and: [
-            {property:'Статус', status:{equals:'Готово'}},
-            {property:'Дата съёмки', date:{on_or_after:month + '-01'}},
-            {property:'Дата съёмки', date:{before:next}},
-          ]};
+          });
+          const month = monthKey.format(new Date());
+          // A status change edits the card; shooting date is unrelated to readiness.
+          const filter = {property:'Статус', status:{equals:'Готово'}};
           let count = 0, cursor;
           do {
             const response = await fetch('https://api.notion.com/v1/data_sources/' + source + '/query', {
@@ -55,7 +48,11 @@ jobs:
             });
             if (!response.ok) throw Error('Notion query failed: HTTP ' + response.status);
             const page = await response.json();
-            count += page.results.length;
+            if (!Array.isArray(page.results)) throw Error('Invalid Notion response');
+            count += page.results.filter(card => {
+              const edited = new Date(card.last_edited_time);
+              return card.last_edited_time && Number.isFinite(edited.getTime()) && monthKey.format(edited) === month;
+            }).length;
             cursor = page.has_more ? page.next_cursor : undefined;
             if (page.has_more && !cursor) throw Error('Missing pagination cursor');
           } while (cursor);
